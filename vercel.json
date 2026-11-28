@@ -1,4 +1,10 @@
 {
+  "redirects": [
+    { "source": "/remote-jobs", "destination": "/", "permanent": true },
+    { "source": "/remote-jobs/:path*", "destination": "/", "permanent": true },
+    { "source": "/jobs", "destination": "/", "permanent": true },
+    { "source": "/jobs/:path*", "destination": "/", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/(.*)",

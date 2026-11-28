@@ -8,7 +8,6 @@ import {
   Plus,
   LogIn,
   Briefcase,
-  Laptop,
   MessageSquare,
   Users,
   Sparkles,
@@ -16,7 +15,6 @@ import {
 import type { View, Initiative, CivioUser, DiscussionComment, DiscussionStore } from '@/types';
 import SchoolHub from '@/components/SchoolHub';
 import OpportunitiesHub from '@/components/OpportunitiesHub';
-import Jobs from '@/components/Jobs';
 import Asante from '@/components/Asante';
 import VisaIntelHub from '@/components/VisaIntelHub';
 import StudentForum from '@/components/StudentForum';
@@ -35,7 +33,6 @@ const TABS: { id: View; label: string; icon: typeof ShieldCheck; description: st
   { id: 'hub', label: 'Admissions Hub', icon: GraduationCap, description: 'Universities, $0 App Fees, Waivers', mobileLabel: 'Hub' },
   { id: 'visa', label: 'Visa & Immigration', icon: ShieldCheck, description: 'Student Visa & Immigration Intel', mobileLabel: 'Visa Intel' },
   { id: 'opportunities', label: 'Opportunities', icon: Briefcase, description: 'Conferences, Fellowships, Internships', mobileLabel: 'Opps' },
-  { id: 'jobs', label: 'Remote Jobs', icon: Laptop, description: 'Browse remote job listings', mobileLabel: 'Jobs' },
   { id: 'asante', label: 'Asante', icon: Compass, description: 'Admissions, opportunities & intelligence', mobileLabel: 'Asante' },
   { id: 'forum', label: 'Forum', icon: MessageSquare, description: 'Applicant discussions and questions', mobileLabel: 'Forum' },
 ];
@@ -119,6 +116,25 @@ export default function App() {
   const [adminAnalyticsError, setAdminAnalyticsError] = useState<string | null>(null);
   const [legalNotice, setLegalNotice] = useState<LegalNotice | null>(null);
   const isAdmin = currentUser?.email.trim().toLowerCase() === ADMIN_EMAIL;
+
+  useEffect(() => {
+    const redirectLegacyJobs = () => {
+      const isLegacyJobsPath = /^\/(?:remote-)?jobs(?:\/.*)?$/i.test(window.location.pathname);
+      const isLegacyJobsHash = /^#\/?(?:remote-)?jobs(?:\/.*)?$/i.test(window.location.hash);
+      if (!isLegacyJobsPath && !isLegacyJobsHash) return;
+
+      window.history.replaceState(null, '', '/');
+      setActiveView('hub');
+    };
+
+    redirectLegacyJobs();
+    window.addEventListener('hashchange', redirectLegacyJobs);
+    window.addEventListener('popstate', redirectLegacyJobs);
+    return () => {
+      window.removeEventListener('hashchange', redirectLegacyJobs);
+      window.removeEventListener('popstate', redirectLegacyJobs);
+    };
+  }, []);
 
   useEffect(() => {
     setAsanteButtonPosition(getInitialFloatingPosition());
@@ -616,7 +632,7 @@ export default function App() {
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed bottom-2 left-2 right-2 z-30 box-border max-w-full rounded-2xl border border-stone-200 bg-[#faf9f6]/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-xl backdrop-blur-md lg:hidden">
-        <div className="grid grid-cols-5 items-center gap-1 px-1.5 py-2">
+        <div className="grid grid-cols-4 items-center gap-1 px-1.5 py-2">
           {MOBILE_TABS.map(({ id, mobileLabel, icon: Icon }) => {
             const active = activeView === id;
             return (
@@ -698,9 +714,6 @@ export default function App() {
         )}
         {activeView === 'opportunities' && (
           <OpportunitiesHub />
-        )}
-        {activeView === 'jobs' && (
-          <Jobs />
         )}
         {activeView === 'asante' && (
           <Asante

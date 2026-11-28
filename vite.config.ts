@@ -4,7 +4,6 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 import { generateAsanteResponse } from './src/server/gemini';
 import { loadPolicyFeeds } from './src/server/policyFeeds';
-import { loadJobs } from './src/server/jobs';
 
 function devApiPlugin(): Plugin {
   return {
@@ -63,46 +62,6 @@ function devApiPlugin(): Plugin {
         } catch {
           response.statusCode = 502;
           response.end(JSON.stringify({ error: 'Policy feed is temporarily unavailable.' }));
-        }
-      });
-      server.middlewares.use('/api/jobs', async (request, response) => {
-        response.setHeader('Content-Type', 'application/json; charset=utf-8');
-        if (request.method !== 'GET') {
-          response.statusCode = 405;
-          response.setHeader('Cache-Control', 'no-store');
-          response.end(JSON.stringify({ error: 'Method not allowed.' }));
-          return;
-        }
-
-        try {
-          const payload = await loadJobs();
-          response.statusCode = 200;
-          response.setHeader(
-            'Cache-Control',
-            payload.error
-              ? 'public, s-maxage=60, stale-while-revalidate=300'
-              : 'public, s-maxage=21600, stale-while-revalidate=86400'
-          );
-          response.end(JSON.stringify(payload));
-        } catch (error) {
-          console.error('Could not prepare the jobs response.', error);
-          response.statusCode = 200;
-          response.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
-          response.end(JSON.stringify({
-            jobs: [],
-            error: true,
-            details: 'The jobs service failed before feed results were available. Please try again shortly.',
-            sources: [
-              { source: 'Remote OK', status: 'failed', jobCount: 0 },
-              { source: 'Jobicy', status: 'failed', jobCount: 0 },
-              { source: 'Himalayas', status: 'failed', jobCount: 0 },
-            ],
-            diagnostics: [{
-              source: 'Remote OK',
-              code: 'service_error',
-              message: 'The jobs service is temporarily unavailable.',
-            }],
-          }));
         }
       });
     },

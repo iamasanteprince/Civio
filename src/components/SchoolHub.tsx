@@ -44,6 +44,59 @@ const INTEL_ITEMS = [
   { key: 'deadlines' as const, icon: Globe, label: 'Deadlines' },
 ];
 
+const APPLICATION_PREP_GROUPS = [
+  {
+    title: 'Academic Writing & Communication',
+    courses: [
+      {
+        title: 'Academic English: Writing Specialization',
+        description: 'Practice college-level writing and research.',
+        url: 'https://www.coursera.org/specializations/academic-english',
+      },
+      {
+        title: 'English for Career Development',
+        description: 'Build practical English communication skills.',
+        url: 'https://www.coursera.org/learn/careerdevelopment',
+      },
+    ],
+  },
+  {
+    title: 'Foundational & Quantitative Skills',
+    courses: [
+      {
+        title: 'Introduction to Statistics',
+        description: 'Review statistical concepts and data interpretation.',
+        url: 'https://www.coursera.org/learn/stanford-statistics',
+      },
+      {
+        title: 'Learning How to Learn',
+        description: 'Explore strategies for learning challenging subjects.',
+        url: 'https://www.coursera.org/learn/learning-how-to-learn',
+      },
+    ],
+  },
+  {
+    title: 'Field Starters',
+    courses: [
+      {
+        title: 'Google Data Analytics Professional Certificate',
+        description: 'An introductory path into data analytics.',
+        url: 'https://www.coursera.org/professional-certificates/google-data-analytics',
+      },
+      {
+        title: 'Foundations of Project Management',
+        description: 'An introduction to project planning and coordination.',
+        url: 'https://www.coursera.org/learn/project-management-foundations',
+      },
+      {
+        title: 'Google Cybersecurity Professional Certificate',
+        description: 'An introductory path into cybersecurity.',
+        url: 'https://www.coursera.org/professional-certificates/google-cybersecurity',
+      },
+    ],
+  },
+];
+
 type SearchResult =
   | { kind: 'local'; university: University }
   | { kind: 'api'; apiUni: ApiUniversity };
@@ -152,7 +205,7 @@ function hasIeltsExemption(u: University): boolean {
 }
 
 // Force University of the People to always render at index 0
-function forceUoPeopleFirst(a: University, b: University): number {
+function forceUoPeopleFirst(a: University, b: University): number | null {
   const uoPeopleId = 'uopeople';
   const aIsUoPeople = a.id === uoPeopleId || a.name.toLowerCase().includes('university of the people');
   const bIsUoPeople = b.id === uoPeopleId || b.name.toLowerCase().includes('university of the people');
@@ -662,6 +715,53 @@ export default function SchoolHub({
       <p className="mt-10 border-t border-slate-800 pt-5 text-xs leading-relaxed text-slate-500">
         Fees, waivers, and testing requirements can change. Confirm current details with each institution.
       </p>
+
+      <section aria-labelledby="application-prep-heading" className="mt-12 border-t border-stone-200 pt-10">
+        <header className="mb-6 max-w-3xl">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">02 / Application Preparation</p>
+          <h2 id="application-prep-heading" className="font-serif text-2xl font-semibold tracking-tight text-stone-900 sm:text-3xl">
+            Prepare &amp; Strengthen Your Application
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600">
+            Explore courses that can help you build skills and learn about a field. Courses and certificates do not guarantee admission or influence an institution&apos;s decision.
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {APPLICATION_PREP_GROUPS.map(({ title, courses }) => (
+            <section key={title} aria-label={title} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+              <h3 className="mb-4 font-serif text-lg font-semibold text-stone-900">{title}</h3>
+              <ul className="space-y-4">
+                {courses.map(({ title: courseTitle, description, url }) => (
+                  <li key={courseTitle}>
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-[#003574] underline decoration-[#0498cc]/50 underline-offset-2 transition-colors hover:text-[#0498cc]"
+                    >
+                      {courseTitle}
+                    </a>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-600">{description}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <div className="mt-5 space-y-2 text-xs leading-relaxed text-slate-600">
+          <p>
+            Many courses offer free audit access where available. Paid enrollments, certificates, and subscriptions may have separate costs; access and pricing depend on the offering and Coursera&apos;s terms.
+          </p>
+          <p>
+            Coursera affiliate approval is under review. These are standard Coursera links; affiliate tracking and commission links are not active.
+          </p>
+          <p>
+            Coursera Plus is an optional subscription for eligible offerings. Check Coursera for current availability, pricing, and terms.
+          </p>
+        </div>
+      </section>
     </div>
   );
 }
