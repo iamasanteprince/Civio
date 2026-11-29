@@ -809,23 +809,26 @@ export const universities: University[] = [
     countryFlag: 'US',
     type: 'Public Research University',
     degreeLevels: ['Undergraduate', "Graduate / Master's", 'PhD'],
-    applicationFeeType: 'waiver',
-    applicationFeeDisplay: 'Waiver Code Available',
-    feeNote: 'Waiver code available via info session — apply at no cost',
-    feeWaiverDetail: 'info-session',
+    applicationFeeType: 'paid',
+    applicationFeeDisplay:
+      'International undergraduate (on-campus): $90 ($75 ASU Online); international graduate (on-campus/nonimmigrant visa): $120 ($75 for international online students studying outside the U.S.)',
+    feeNote:
+      'Admission Services does not offer general international fee waivers; check directly with your academic department or apply through the Mastercard Foundation Scholars Program track for waiver eligibility.',
+    feeWaiverDetail: 'none',
     intel: {
       languageTesting:
-        'IELTS: 6.0 · Duolingo: 95 accepted · IELTS waiver for English-medium instruction',
+        'English proficiency may be waived for applicants with a U.S. bachelor’s degree or 4 years of U.S. high school; conditional admission is available through ASU Global Launch.',
       standardizedTests: 'GRE Optional for most graduate programs · SAT Optional for UG',
       keyIntakes: 'Fall (August) & Spring (January) & Summer (May)',
       deadlines: 'Priority: Nov 1 (Fall) · Apr 1 (Spring)',
     },
     englishWaiver: {
       available: true,
-      detail: 'IELTS waiver for English-medium instruction. Duolingo 95 or IELTS 6.0 also accepted.',
-      acceptedProofs: ['English-Medium MOI Letter', 'IELTS 6.0', 'Duolingo (95+)'],
+      detail:
+        'English proficiency is waived for applicants with a U.S. bachelor’s degree or 4 years of U.S. high school. Conditional admission is available through ASU Global Launch.',
+      acceptedProofs: ['U.S. bachelor’s degree', '4 years of U.S. high school'],
     },
-    portalUrl: 'https://admission.asu.edu/',
+    portalUrl: 'https://admission.asu.edu/apply',
     ranking: '#1 in Innovation (U.S. News 2026 — 10 consecutive years)',
     acceptanceRate: 'Approx. 88%',
     established: '1885',

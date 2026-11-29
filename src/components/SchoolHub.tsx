@@ -34,6 +34,7 @@ const FEE_WAIVER_STYLES: Record<FeeWaiverDetail, { banner: string }> = {
   'info-session': { banner: 'border-emerald-800 text-emerald-300' },
   'auto-international': { banner: 'border-emerald-800 text-emerald-300' },
   'upon-request': { banner: 'border-emerald-800 text-emerald-300' },
+  none: { banner: 'border-slate-800 text-slate-300' },
 };
 
 const FEE_WAIVER_LABELS: Record<FeeWaiverDetail, string> = {
@@ -41,6 +42,7 @@ const FEE_WAIVER_LABELS: Record<FeeWaiverDetail, string> = {
   'info-session': 'Waiver Code Available via Info Session',
   'auto-international': 'Automatic Waiver for Eligible Applicants',
   'upon-request': 'Waiver Upon Request',
+  none: 'Application Fee Applies',
 };
 
 const INTEL_ITEMS = [
@@ -254,7 +256,7 @@ function SchoolCard({ school }: { school: University }) {
             )}
             {school.englishWaiver.available && (
               <span className="inline-flex items-center rounded-md border border-[#0498cc]/30 bg-[#0498cc]/10 px-2.5 py-1 text-xs font-semibold text-[#003574]">
-                IELTS Waiver
+                English Waiver
               </span>
             )}
           </div>
@@ -273,10 +275,13 @@ function SchoolCard({ school }: { school: University }) {
           ))}
         </div>
 
-        <div className={`mb-4 flex items-start gap-3 rounded-lg border bg-emerald-950/20 px-3.5 py-3 ${feeStyle.banner}`}>
+        <div className={`mb-4 flex items-start gap-3 rounded-lg border px-3.5 py-3 ${school.feeWaiverDetail === 'none' ? 'bg-slate-900/60' : 'bg-emerald-950/20'} ${feeStyle.banner}`}>
           <DollarSign className="mt-0.5 h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold">{FEE_WAIVER_LABELS[school.feeWaiverDetail]}</p>
+            {school.applicationFeeType === 'paid' && (
+              <p className="mt-1 text-xs font-medium leading-relaxed text-slate-300">{school.applicationFeeDisplay}</p>
+            )}
             <p className="mt-1 text-xs leading-relaxed text-slate-400">{school.feeNote}</p>
           </div>
         </div>

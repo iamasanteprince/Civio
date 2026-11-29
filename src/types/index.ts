@@ -54,7 +54,8 @@ export type FeeWaiverDetail =
   | 'always-free'
   | 'info-session'
   | 'auto-international'
-  | 'upon-request';
+  | 'upon-request'
+  | 'none';
 
 export type DegreeLevel = 'Undergraduate' | "Graduate / Master's" | 'PhD';
 
