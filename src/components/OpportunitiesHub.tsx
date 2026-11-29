@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   ExternalLink,
   Search,
@@ -14,31 +14,30 @@ import {
   Sparkles,
   Target,
   TrendingUp,
-  RefreshCw,
-  Rss,
 } from 'lucide-react';
 import type {
   Opportunity,
   OpportunityCategory,
+  OpportunityFilterCategory,
   FundingType,
   TargetAudience,
 } from '@/types';
 import { opportunities } from '@/data/opportunities';
-import { getSafeExternalUrl } from '@/data/universityDirectory';
-import SkeletonCards from '@/components/SkeletonCards';
 
-const CATEGORY_ICON: Record<OpportunityCategory, typeof Award> = {
-  'Youth & Civic Summit': Megaphone,
-  'Fellowship': Award,
-  'Tech & Business Internship': Code2,
-  'Scholarship & Education': Award,
+const CATEGORY_ICON: Record<OpportunityFilterCategory, typeof Award> = {
+  Fellowship: Award,
+  Scholarship: Award,
+  Grant: TrendingUp,
+  Internship: Code2,
+  Conference: Megaphone,
 };
 
-const CATEGORY_STYLES: Record<OpportunityCategory, { badge: string }> = {
-  'Youth & Civic Summit': { badge: 'bg-[#0498cc]/15 text-[#0498cc] border-[#0498cc]/25' },
-  'Fellowship': { badge: 'bg-amber-500/15 text-amber-300 border-amber-500/25' },
-  'Tech & Business Internship': { badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25' },
-  'Scholarship & Education': { badge: 'bg-[#0498cc]/15 text-[#0498cc] border-[#0498cc]/25' },
+const CATEGORY_STYLES: Record<OpportunityFilterCategory, { badge: string }> = {
+  Fellowship: { badge: 'bg-amber-500/15 text-amber-300 border-amber-500/25' },
+  Scholarship: { badge: 'bg-[#0498cc]/15 text-[#0498cc] border-[#0498cc]/25' },
+  Grant: { badge: 'bg-purple-500/15 text-purple-300 border-purple-500/25' },
+  Internship: { badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25' },
+  Conference: { badge: 'bg-[#0498cc]/15 text-[#0498cc] border-[#0498cc]/25' },
 };
 
 const FUNDING_STYLES: Record<FundingType, string> = {
@@ -62,16 +61,16 @@ const AUDIENCE_STYLES: Record<TargetAudience, string> = {
   'Eligibility varies': 'bg-slate-600/30 text-slate-300 border-slate-600/30',
 };
 
-const CATEGORIES: (OpportunityCategory | 'All')[] = ['All', 'Youth & Civic Summit', 'Fellowship', 'Tech & Business Internship', 'Scholarship & Education'];
+const CATEGORIES: (OpportunityFilterCategory | 'All')[] = ['All', 'Fellowship', 'Scholarship', 'Grant', 'Internship', 'Conference'];
 const FUNDING_TYPES: (FundingType | 'All')[] = ['All', 'Fully Funded', 'Partial Funding', 'Virtual / Online', 'Funding details vary'];
 const AUDIENCES: (TargetAudience | 'All')[] = ['All', 'African Youth', 'Global / All Countries', 'Developing Economies', 'Eligibility varies'];
-const CATEGORY_OPTIONS = CATEGORIES.filter((option): option is OpportunityCategory => option !== 'All');
+const CATEGORY_OPTIONS = CATEGORIES.filter((option): option is OpportunityFilterCategory => option !== 'All');
 const FUNDING_OPTIONS = FUNDING_TYPES.filter((option): option is FundingType => option !== 'All');
 const AUDIENCE_OPTIONS = AUDIENCES.filter((option): option is TargetAudience => option !== 'All');
 
 interface OpportunityPreferences {
   interests: string;
-  categories: OpportunityCategory[];
+  categories: OpportunityFilterCategory[];
   fundingTypes: FundingType[];
   audiences: TargetAudience[];
 }
@@ -83,43 +82,12 @@ const EMPTY_PREFERENCES: OpportunityPreferences = {
   fundingTypes: [],
   audiences: [],
 };
-const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
-const FEED_SOURCE_COUNT = 3;
 
-function normalizeOpportunityLink(link: string): string {
-  try {
-    const url = new URL(link);
-    url.hash = '';
-    url.search = '';
-    return url.href.replace(/\/$/, '').toLowerCase();
-  } catch {
-    return link.trim().toLowerCase();
-  }
-}
-
-function isOpportunity(value: unknown): value is Opportunity {
-  if (!value || typeof value !== 'object') return false;
-  const item = value as Record<string, unknown>;
-  return typeof item.id === 'string' &&
-    typeof item.title === 'string' &&
-    typeof item.organization === 'string' &&
-    (CATEGORIES as readonly unknown[]).includes(item.category) &&
-    item.category !== 'All' &&
-    (FUNDING_TYPES as readonly unknown[]).includes(item.fundingType) &&
-    item.fundingType !== 'All' &&
-    (AUDIENCES as readonly unknown[]).includes(item.targetAudience) &&
-    item.targetAudience !== 'All' &&
-    typeof item.region === 'string' &&
-    typeof item.description === 'string' &&
-    Array.isArray(item.keywords) &&
-    item.keywords.every((keyword) => typeof keyword === 'string') &&
-    typeof item.deadline === 'string' &&
-    typeof item.link === 'string' &&
-    typeof item.eligibility === 'string' &&
-    typeof item.benefits === 'string' &&
-    item.isLive === true &&
-    typeof item.source === 'string' &&
-    (item.publishedAt === null || typeof item.publishedAt === 'string');
+function getFilterCategory(category: OpportunityCategory): OpportunityFilterCategory {
+  if (category === 'Youth & Civic Summit') return 'Conference';
+  if (category === 'Tech & Business Internship') return 'Internship';
+  if (category === 'Scholarship & Education') return 'Scholarship';
+  return category;
 }
 
 function filterSavedOptions<T extends string>(value: unknown, options: readonly T[]): T[] {
@@ -157,10 +125,15 @@ function getOpportunityMatch(opportunity: Opportunity, preferences: OpportunityP
     opportunity.organization,
     opportunity.description,
     opportunity.region,
+    opportunity.eligibility,
+    opportunity.benefits,
+    opportunity.deadline,
+    getFilterCategory(opportunity.category),
     ...opportunity.keywords,
   ].join(' ').toLowerCase();
   const matchedInterests = interests.filter((interest) => searchableText.includes(interest));
-  const matchedCategories = preferences.categories.includes(opportunity.category);
+  const filterCategory = getFilterCategory(opportunity.category);
+  const matchedCategories = preferences.categories.includes(filterCategory);
   const matchedFunding = preferences.fundingTypes.includes(opportunity.fundingType);
   const matchedAudience = preferences.audiences.includes(opportunity.targetAudience);
   const score =
@@ -174,7 +147,7 @@ function getOpportunityMatch(opportunity: Opportunity, preferences: OpportunityP
     (preferences.fundingTypes.length ? 2 : 0) +
     Math.min(interests.length, 3);
   const reasons = [
-    ...(matchedCategories ? [opportunity.category] : []),
+    ...(matchedCategories ? [filterCategory] : []),
     ...(matchedAudience ? [opportunity.targetAudience] : []),
     ...(matchedFunding ? [opportunity.fundingType] : []),
     ...matchedInterests.slice(0, 2),
@@ -232,21 +205,13 @@ function OpportunityCard({
   opportunity: Opportunity;
   match?: ReturnType<typeof getOpportunityMatch>;
 }) {
-  const catStyle = CATEGORY_STYLES[opportunity.category];
-  const CatIcon = CATEGORY_ICON[opportunity.category];
+  const category = getFilterCategory(opportunity.category);
+  const catStyle = CATEGORY_STYLES[category];
+  const CatIcon = CATEGORY_ICON[category];
   const FundIcon = FUNDING_ICON[opportunity.fundingType];
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-slate-700">
       <div className="p-5">
-        {opportunity.isLive && (
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">
-              <Rss className="h-3 w-3" />
-              LIVE
-            </span>
-            <span className="text-[10px] text-slate-500">{opportunity.source}</span>
-          </div>
-        )}
         {match && (
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full border border-[#0498cc]/30 bg-[#0498cc]/10 px-2.5 py-1 text-xs font-semibold text-[#0498cc]">
@@ -271,7 +236,7 @@ function OpportunityCard({
         <div className="flex flex-wrap gap-1.5 mb-3">
           <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${catStyle.badge}`}>
             <CatIcon className="w-3 h-3" />
-            {opportunity.category}
+            {category}
           </span>
           <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${FUNDING_STYLES[opportunity.fundingType]}`}>
             <FundIcon className="w-3 h-3" />
@@ -312,8 +277,8 @@ function OpportunityCard({
       </div>
 
       <div className="border-t border-slate-800 p-4 mt-auto">
-        <a href={getSafeExternalUrl(opportunity.link, opportunity.organization || opportunity.title)} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-md bg-[#003574] px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#003574] active:scale-[0.99]">
-          View & Apply <ExternalLink className="w-4 h-4" />
+        <a href={opportunity.link} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-md bg-[#003574] px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#003574] active:scale-[0.99]">
+          Apply / Official Portal <ExternalLink className="w-4 h-4" />
         </a>
       </div>
     </div>
@@ -322,67 +287,28 @@ function OpportunityCard({
 
 export default function OpportunitiesHub() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<OpportunityCategory | 'All'>('All');
+  const [selectedCategory, setSelectedCategory] = useState<OpportunityFilterCategory | 'All'>('All');
   const [selectedFunding, setSelectedFunding] = useState<FundingType | 'All'>('All');
   const [selectedAudience, setSelectedAudience] = useState<TargetAudience | 'All'>('All');
   const [preferences, setPreferences] = useState<OpportunityPreferences>(loadPreferences);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [recommendationsOnly, setRecommendationsOnly] = useState(false);
-  const [liveOpportunities, setLiveOpportunities] = useState<Opportunity[]>([]);
-  const [activeFeedCount, setActiveFeedCount] = useState(0);
-  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(true);
-  const [feedMessage, setFeedMessage] = useState('');
-  const requestRef = useRef<AbortController | null>(null);
-
-  const refreshOpportunities = useCallback(async () => {
-    requestRef.current?.abort();
-    const controller = new AbortController();
-    requestRef.current = controller;
-    setRefreshing(true);
-    setFeedMessage('');
-
-    try {
-      const response = await fetch('/api/opportunities-feed', {
-        signal: controller.signal,
-        cache: 'no-store',
-      });
-      if (!response.ok) throw new Error('Live opportunity feeds are temporarily unavailable.');
-      const payload: unknown = await response.json();
-      if (
-        !payload ||
-        typeof payload !== 'object' ||
-        !Array.isArray((payload as { items?: unknown }).items) ||
-        !Array.isArray((payload as { sources?: unknown }).sources)
-      ) {
-        throw new Error('The live opportunity feed returned an invalid response.');
-      }
-
-      const data = payload as {
-        items: unknown[];
-        sources: Array<{ status?: unknown }>;
-        checkedAt?: unknown;
-      };
-      setLiveOpportunities(data.items.filter(isOpportunity));
-      setActiveFeedCount(data.sources.filter((source) => source?.status === 'ok').length);
-      setLastCheckedAt(typeof data.checkedAt === 'string' ? data.checkedAt : new Date().toISOString());
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setFeedMessage(error instanceof Error ? error.message : 'Live opportunity feeds are temporarily unavailable.');
-      }
-    } finally {
-      if (!controller.signal.aborted && requestRef.current === controller) setRefreshing(false);
-    }
-  }, []);
+  const [startOfToday, setStartOfToday] = useState(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return today;
+  });
 
   useEffect(() => {
-    void refreshOpportunities();
-    const interval = window.setInterval(() => void refreshOpportunities(), REFRESH_INTERVAL_MS);
-    return () => {
-      window.clearInterval(interval);
-      requestRef.current?.abort();
-    };
-  }, [refreshOpportunities]);
+    const now = new Date();
+    const nextDay = new Date(now);
+    nextDay.setHours(24, 0, 0, 0);
+    const timer = window.setTimeout(
+      () => setStartOfToday(nextDay),
+      Math.max(0, nextDay.getTime() - now.getTime())
+    );
+    return () => window.clearTimeout(timer);
+  }, [startOfToday]);
 
   useEffect(() => {
     try {
@@ -399,15 +325,19 @@ export default function OpportunitiesHub() {
     preferences.audiences.length
   );
 
-  const allOpportunities = useMemo(() => {
-    const indexedLinks = new Set(opportunities.map((opportunity) => normalizeOpportunityLink(opportunity.link)));
-    const indexedTitles = new Set(opportunities.map((opportunity) => opportunity.title.trim().toLowerCase()));
-    const freshItems = liveOpportunities.filter((opportunity) =>
-      !indexedLinks.has(normalizeOpportunityLink(opportunity.link)) &&
-      !indexedTitles.has(opportunity.title.trim().toLowerCase())
-    );
-    return [...freshItems, ...opportunities];
-  }, [liveOpportunities]);
+  const allOpportunities = useMemo(
+    () => opportunities.filter((opportunity) => {
+      if (
+        !opportunity.expiresAt ||
+        opportunity.isRecurringAnnual ||
+        /\brolling\b|\bopen cycle\b/i.test(opportunity.deadline)
+      ) return true;
+
+      const expiresAt = new Date(`${opportunity.expiresAt}T00:00:00`);
+      return Number.isNaN(expiresAt.getTime()) || expiresAt >= startOfToday;
+    }),
+    [startOfToday]
+  );
 
   const recommendations = useMemo(
     () =>
@@ -427,12 +357,17 @@ export default function OpportunitiesHub() {
         (o) =>
           o.title.toLowerCase().includes(q) ||
           o.organization.toLowerCase().includes(q) ||
-          o.category.toLowerCase().includes(q) ||
-          o.benefits.toLowerCase().includes(q)
+          getFilterCategory(o.category).toLowerCase().includes(q) ||
+          o.region.toLowerCase().includes(q) ||
+          o.eligibility.toLowerCase().includes(q) ||
+          o.benefits.toLowerCase().includes(q) ||
+          o.description.toLowerCase().includes(q) ||
+          o.deadline.toLowerCase().includes(q) ||
+          o.keywords.some((keyword) => keyword.toLowerCase().includes(q))
       );
     }
 
-    if (selectedCategory !== 'All') result = result.filter((o) => o.category === selectedCategory);
+    if (selectedCategory !== 'All') result = result.filter((o) => getFilterCategory(o.category) === selectedCategory);
     if (selectedFunding !== 'All') result = result.filter((o) => o.fundingType === selectedFunding);
     if (selectedAudience !== 'All') result = result.filter((o) => o.targetAudience === selectedAudience);
 
@@ -459,7 +394,7 @@ export default function OpportunitiesHub() {
           Opportunities & Conferences
         </h1>
         <p className="text-slate-400 text-base sm:text-lg max-w-2xl mx-auto">
-          Explore {allOpportunities.length}+ global summits, fully funded fellowships, and paid internships for young leaders, students, and changemakers.
+          Explore {allOpportunities.length} curated global fellowships, scholarships, grants, internships, and conferences.
         </p>
       </div>
 
@@ -480,51 +415,6 @@ export default function OpportunitiesHub() {
           <span className="text-xs text-slate-400">For African Youth</span>
         </div>
       </div>
-
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Rss className="h-4 w-4 shrink-0 text-[#0498cc]" />
-          <div>
-            <p className="text-xs font-semibold text-slate-200">Live scholarship &amp; education feeds</p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Auto-refreshes every 15 minutes
-              {lastCheckedAt && ` · Last checked ${new Date(lastCheckedAt).toLocaleTimeString()}`}
-            </p>
-          </div>
-          <span
-            role="status"
-            className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
-              activeFeedCount > 0
-                ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200'
-                : 'border-amber-500/25 bg-amber-500/10 text-amber-200'
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${activeFeedCount > 0 ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} />
-            {refreshing ? 'Checking feeds' : activeFeedCount > 0 ? `Live · ${activeFeedCount}/${FEED_SOURCE_COUNT}` : 'Verified listings'}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => void refreshOpportunities()}
-          disabled={refreshing}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/70 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#0498cc]/40 hover:text-stone-900 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-          Refresh Opportunities
-        </button>
-        {feedMessage && (
-          <p role="alert" className="w-full text-xs text-amber-200">
-            {feedMessage} Pre-indexed verified listings remain available.
-          </p>
-        )}
-      </div>
-
-      {refreshing && !lastCheckedAt && liveOpportunities.length === 0 && (
-        <section className="mb-6" aria-label="Loading live opportunity listings">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Loading live listings</p>
-          <SkeletonCards count={2} />
-        </section>
-      )}
 
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900 p-5">
         <div className="flex flex-col gap-4">

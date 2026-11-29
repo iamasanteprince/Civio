@@ -17,9 +17,15 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import type { University, FeeWaiverDetail, ApiUniversity, CivioUser } from '@/types';
-import { universities, countries, degreeLevels } from '@/data/universities';
+import {
+  universities,
+  countries,
+  degreeLevels,
+  isTargetStudyCountry,
+  normalizeStudyCountry,
+} from '@/data/universities';
 import { loadGlobalUniversityIndex } from '@/data/globalUniversityIndex';
-import { getAdmissionsSearchUrl, getBaseWebsiteUrl, getUniversityWebsite } from '@/data/universityDirectory';
+import { getAdmissionsSearchUrl, getSafeExternalUrl, getUniversityWebsite } from '@/data/universityDirectory';
 import SkeletonCards from '@/components/SkeletonCards';
 import ResumeBuilder from '@/components/ResumeBuilder';
 
@@ -33,7 +39,7 @@ const FEE_WAIVER_STYLES: Record<FeeWaiverDetail, { banner: string }> = {
 const FEE_WAIVER_LABELS: Record<FeeWaiverDetail, string> = {
   'always-free': '$0 App Fee (Always Free)',
   'info-session': 'Waiver Code Available via Info Session',
-  'auto-international': 'Automatic Waiver for International Applicants',
+  'auto-international': 'Automatic Waiver for Eligible Applicants',
   'upon-request': 'Waiver Upon Request',
 };
 
@@ -113,6 +119,7 @@ function normalizeSearchText(value: string): string {
 function findLocalMatch(apiUni: ApiUniversity): University | undefined {
   const apiName = normalizeSearchText(apiUni.name);
   return universities.find((u) => {
+    if (normalizeStudyCountry(u.country) !== normalizeStudyCountry(apiUni.country)) return false;
     const localName = normalizeSearchText(u.name);
     const localShortName = normalizeSearchText(u.shortName);
     return localName === apiName ||
@@ -204,37 +211,15 @@ function hasIeltsExemption(u: University): boolean {
   return u.englishWaiver.available;
 }
 
-// Force University of the People to always render at index 0
-function forceUoPeopleFirst(a: University, b: University): number | null {
-  const uoPeopleId = 'uopeople';
-  const aIsUoPeople = a.id === uoPeopleId || a.name.toLowerCase().includes('university of the people');
-  const bIsUoPeople = b.id === uoPeopleId || b.name.toLowerCase().includes('university of the people');
-
-  if (aIsUoPeople && !bIsUoPeople) return -1;
-  if (!aIsUoPeople && bIsUoPeople) return 1;
-  if (aIsUoPeople && bIsUoPeople) return 0;
-  return null; // fall through to tiered sorting
-}
-
 function compareByDefaultPriority(a: University, b: University): number {
-  // Step 1: Force University of the People to always be first
-  const uoPeoplePriority = forceUoPeopleFirst(a, b);
-  if (uoPeoplePriority !== null) return uoPeoplePriority;
+  const priority = (university: University) => {
+    const fee = hasActiveFeeWaiver(university);
+    const english = hasIeltsExemption(university);
+    return fee && english ? 3 : fee ? 2 : english ? 1 : 0;
+  };
+  const priorityDifference = priority(b) - priority(a);
+  if (priorityDifference !== 0) return priorityDifference;
 
-  // Step 2: Tiered sorting after UoPeople
-  // Tier 1: BOTH active fee waiver AND IELTS/MOI exemption
-  const aBoth = hasActiveFeeWaiver(a) && hasIeltsExemption(a);
-  const bBoth = hasActiveFeeWaiver(b) && hasIeltsExemption(b);
-  if (aBoth && !bBoth) return -1;
-  if (!aBoth && bBoth) return 1;
-
-  // Tier 2: EITHER fee waiver OR IELTS exemption (but not both)
-  const aEither = hasActiveFeeWaiver(a) || hasIeltsExemption(a);
-  const bEither = hasActiveFeeWaiver(b) || hasIeltsExemption(b);
-  if (aEither && !bEither) return -1;
-  if (!aEither && bEither) return 1;
-
-  // Tier 3: remaining — sort by completeness then alphabetical
   const completenessA = completenessScore(a);
   const completenessB = completenessScore(b);
   if (completenessB !== completenessA) return completenessB - completenessA;
@@ -243,7 +228,7 @@ function compareByDefaultPriority(a: University, b: University): number {
 
 function SchoolCard({ school }: { school: University }) {
   const feeStyle = FEE_WAIVER_STYLES[school.feeWaiverDetail];
-  const websiteUrl = getBaseWebsiteUrl(school.portalUrl);
+  const websiteUrl = getSafeExternalUrl(school.portalUrl, school.name);
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-950 transition-colors duration-200 hover:border-slate-700">
       <div className="p-5 sm:p-6">
@@ -264,12 +249,12 @@ function SchoolCard({ school }: { school: University }) {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {hasActiveFeeWaiver(school) && (
               <span className="inline-flex items-center rounded-md border border-[#0498cc]/30 bg-[#0498cc]/10 px-2.5 py-1 text-xs font-semibold text-[#003574]">
-                {school.applicationFeeType === 'free' ? '✓ $0 Application Fee' : 'Fee Waiver Available'}
+                {school.applicationFeeType === 'free' ? '$0 Application Fee' : 'Fee Waiver Available'}
               </span>
             )}
             {school.englishWaiver.available && (
               <span className="inline-flex items-center rounded-md border border-[#0498cc]/30 bg-[#0498cc]/10 px-2.5 py-1 text-xs font-semibold text-[#003574]">
-                IELTS Exempt / English-Medium Accepted
+                IELTS Waiver
               </span>
             )}
           </div>
@@ -441,6 +426,7 @@ export default function SchoolHub({
   const [selectedDegree, setSelectedDegree] = useState('All');
   const [freeOnly, setFreeOnly] = useState(false);
   const [ieltsExemptOnly, setIeltsExemptOnly] = useState(false);
+  const [showAllSchools, setShowAllSchools] = useState(false);
   const [globalUniversities, setGlobalUniversities] = useState<ApiUniversity[]>([]);
   const [directoryLoading, setDirectoryLoading] = useState(true);
   const [directoryError, setDirectoryError] = useState<string | null>(null);
@@ -454,7 +440,7 @@ export default function SchoolHub({
     let active = true;
     loadGlobalUniversityIndex()
       .then((index) => {
-        if (active) setGlobalUniversities(index);
+        if (active) setGlobalUniversities(index.filter((university) => isTargetStudyCountry(university.country)));
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -497,20 +483,23 @@ export default function SchoolHub({
     if (selectedDegree !== 'All') result = result.filter((u) => u.degreeLevels.includes(selectedDegree as University['degreeLevels'][number]));
     if (freeOnly) result = result.filter((u) => u.applicationFeeType === 'free' || u.applicationFeeType === 'waiver');
     if (ieltsExemptOnly) result = result.filter((u) => u.englishWaiver.available);
-
-    if (!isSearching) {
-      result = [...result].sort(compareByDefaultPriority);
+    if (!isSearching && !showAllSchools) {
+      result = result.filter((u) => hasActiveFeeWaiver(u) || hasIeltsExemption(u));
     }
 
+    result = [...result].sort(compareByDefaultPriority);
+
     return result;
-  }, [debouncedQuery, isSearching, selectedCountry, selectedDegree, freeOnly, ieltsExemptOnly]);
+  }, [debouncedQuery, isSearching, selectedCountry, selectedDegree, freeOnly, ieltsExemptOnly, showAllSchools]);
 
   const globalResults = useMemo(() => {
+    if (!isSearching && !showAllSchools) return [];
     if (selectedDegree !== 'All' || freeOnly || ieltsExemptOnly) return [];
 
     return globalUniversities
       .filter((university) =>
-        selectedCountry === 'All' || university.country === selectedCountry
+        selectedCountry === 'All' ||
+        normalizeStudyCountry(university.country) === normalizeStudyCountry(selectedCountry)
       )
       .map((university) => ({
         university,
@@ -518,7 +507,7 @@ export default function SchoolHub({
       }))
       .filter((result): result is { university: ApiUniversity; score: number } => result.score !== null)
       .sort((left, right) => right.score - left.score);
-  }, [globalUniversities, normalizedQuery, selectedCountry, selectedDegree, freeOnly, ieltsExemptOnly]);
+  }, [globalUniversities, normalizedQuery, selectedCountry, selectedDegree, freeOnly, ieltsExemptOnly, isSearching, showAllSchools]);
 
   const allResults = useMemo(() => {
     const matchedLocalIds = new Set<string>();
@@ -541,7 +530,7 @@ export default function SchoolHub({
   const freeCount = universities.filter((u) => u.applicationFeeType === 'free' || u.applicationFeeType === 'waiver').length;
   const waiverCount = universities.filter((u) => u.englishWaiver.available).length;
   const totalCount = allResults.length;
-  const globalCountLabel = directoryLoading ? '9,000+' : globalUniversities.length.toLocaleString();
+  const globalCountLabel = directoryLoading ? '…' : globalUniversities.length.toLocaleString();
 
   if (showResumeBuilder) {
     return <ResumeBuilder currentUser={currentUser} onRequestSignIn={onRequestSignIn} onClose={() => setShowResumeBuilder(false)} />;
@@ -618,6 +607,35 @@ export default function SchoolHub({
             <span className="font-medium">Filters</span>
           </div>
 
+          <div className="border-b border-slate-800 pb-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">School list</p>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                aria-pressed={!showAllSchools}
+                onClick={() => setShowAllSchools(false)}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${!showAllSchools ? 'border-[#003574] bg-[#003574] text-white' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'}`}
+              >
+                Active Fee &amp; IELTS Waivers Only
+              </button>
+              <button
+                type="button"
+                aria-pressed={showAllSchools}
+                onClick={() => setShowAllSchools(true)}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${showAllSchools ? 'border-[#003574] bg-[#003574] text-white' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'}`}
+              >
+                Show All Schools
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              {isSearching
+                ? 'Search includes all matching schools in the target study destinations, regardless of waiver status.'
+                : showAllSchools
+                  ? 'Showing all curated and directory schools in the target study destinations.'
+                  : 'Showing schools with an application-fee benefit, an English proficiency waiver, or both.'}
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Country</label>
@@ -653,7 +671,7 @@ export default function SchoolHub({
           <div className="flex items-center gap-2 text-xs text-slate-500 pt-2 border-t border-slate-800 flex-wrap">
             <Search className="h-3.5 w-3.5 text-slate-500" strokeWidth={1.75} />
             <span>
-              Searching across <span className="text-slate-300 font-semibold">{globalCountLabel}</span> global institutions
+              Searching across <span className="text-slate-300 font-semibold">{globalCountLabel}</span> target-region institutions
               {' · '}Found <span className="text-slate-300 font-semibold">{totalCount.toLocaleString()}</span> matching universities
               {isSearching && <> for "<span className="text-slate-300 font-semibold">{debouncedQuery}</span>"</>}
               {directoryLoading && <span className="ml-2 text-slate-400">· Loading bundled directory</span>}
@@ -675,6 +693,7 @@ export default function SchoolHub({
               setSelectedDegree('All');
               setFreeOnly(false);
               setIeltsExemptOnly(false);
+              setShowAllSchools(false);
             }}
             className="mt-5 inline-flex items-center rounded-md bg-[#003574] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#003574]"
           >

@@ -137,7 +137,13 @@ export type OpportunityCategory =
   | 'Youth & Civic Summit'
   | 'Fellowship'
   | 'Tech & Business Internship'
-  | 'Scholarship & Education';
+  | 'Scholarship & Education'
+  | 'Scholarship'
+  | 'Grant'
+  | 'Internship'
+  | 'Conference';
+
+export type OpportunityFilterCategory = 'Fellowship' | 'Scholarship' | 'Grant' | 'Internship' | 'Conference';
 
 export type FundingType =
   | 'Fully Funded'
@@ -165,9 +171,8 @@ export interface Opportunity {
   link: string;
   eligibility: string;
   benefits: string;
-  isLive?: boolean;
-  source?: string;
-  publishedAt?: string | null;
+  expiresAt?: string;
+  isRecurringAnnual?: boolean;
 }
 
 export interface ApiUniversity {
