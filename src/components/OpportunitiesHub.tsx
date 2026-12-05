@@ -327,11 +327,7 @@ export default function OpportunitiesHub() {
 
   const allOpportunities = useMemo(
     () => opportunities.filter((opportunity) => {
-      if (
-        !opportunity.expiresAt ||
-        opportunity.isRecurringAnnual ||
-        /\brolling\b|\bopen cycle\b/i.test(opportunity.deadline)
-      ) return true;
+      if (!opportunity.expiresAt) return true;
 
       const expiresAt = new Date(`${opportunity.expiresAt}T00:00:00`);
       return Number.isNaN(expiresAt.getTime()) || expiresAt >= startOfToday;
@@ -394,7 +390,7 @@ export default function OpportunitiesHub() {
           Opportunities & Conferences
         </h1>
         <p className="text-slate-400 text-base sm:text-lg max-w-2xl mx-auto">
-          Explore {allOpportunities.length} curated global fellowships, scholarships, grants, internships, and conferences.
+          Explore {allOpportunities.length} current and upcoming fellowships, scholarships, grants, internships, and conferences.
         </p>
       </div>
 

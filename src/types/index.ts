@@ -63,6 +63,7 @@ export interface EnglishWaiver {
   available: boolean;
   detail: string;
   acceptedProofs: string[];
+  policyType?: 'waiver' | 'optional';
 }
 
 export interface SchoolIntel {
@@ -87,6 +88,8 @@ export interface University {
   feeWaiverDetail: FeeWaiverDetail;
   intel: SchoolIntel;
   englishWaiver: EnglishWaiver;
+  feeSourceUrl?: string;
+  englishSourceUrl?: string;
   portalUrl: string;
   ranking: string;
   acceptanceRate: string;
@@ -173,6 +176,7 @@ export interface Opportunity {
   eligibility: string;
   benefits: string;
   expiresAt?: string;
+  isCurrentlyOpen?: boolean;
   isRecurringAnnual?: boolean;
 }
 

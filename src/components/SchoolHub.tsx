@@ -209,14 +209,18 @@ function hasActiveFeeWaiver(u: University): boolean {
   return u.applicationFeeType === 'free' || u.applicationFeeType === 'waiver';
 }
 
-function hasIeltsExemption(u: University): boolean {
+function hasEnglishTestingSupport(u: University): boolean {
   return u.englishWaiver.available;
+}
+
+function hasCurrentVerifiedFeeBenefit(u: University): boolean {
+  return hasActiveFeeWaiver(u) && Boolean(u.feeSourceUrl?.trim());
 }
 
 function compareByDefaultPriority(a: University, b: University): number {
   const priority = (university: University) => {
     const fee = hasActiveFeeWaiver(university);
-    const english = hasIeltsExemption(university);
+    const english = hasEnglishTestingSupport(university);
     return fee && english ? 3 : fee ? 2 : english ? 1 : 0;
   };
   const priorityDifference = priority(b) - priority(a);
@@ -231,6 +235,9 @@ function compareByDefaultPriority(a: University, b: University): number {
 function SchoolCard({ school }: { school: University }) {
   const feeStyle = FEE_WAIVER_STYLES[school.feeWaiverDetail];
   const websiteUrl = getSafeExternalUrl(school.portalUrl, school.name);
+  const websiteLabel = websiteUrl === getAdmissionsSearchUrl(school.name)
+    ? 'Search Admissions'
+    : 'Visit Website';
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-950 transition-colors duration-200 hover:border-slate-700">
       <div className="p-5 sm:p-6">
@@ -256,7 +263,7 @@ function SchoolCard({ school }: { school: University }) {
             )}
             {school.englishWaiver.available && (
               <span className="inline-flex items-center rounded-md border border-[#0498cc]/30 bg-[#0498cc]/10 px-2.5 py-1 text-xs font-semibold text-[#003574]">
-                English Waiver
+                {school.englishWaiver.policyType === 'optional' ? 'English Testing Optional' : 'English Waiver'}
               </span>
             )}
           </div>
@@ -291,7 +298,9 @@ function SchoolCard({ school }: { school: University }) {
             <div className="flex items-start gap-2.5 rounded-lg border border-emerald-800 bg-emerald-950/20 px-3.5 py-3">
               <CheckCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-400" strokeWidth={1.75} />
               <div className="flex-1 min-w-0">
-                <p className="mb-1 text-xs font-semibold text-emerald-300">English proficiency waiver available</p>
+                <p className="mb-1 text-xs font-semibold text-emerald-300">
+                  {school.englishWaiver.policyType === 'optional' ? 'English proficiency testing is optional' : 'English proficiency waiver available'}
+                </p>
                 <p className="text-xs leading-relaxed text-slate-400">{school.englishWaiver.detail}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {school.englishWaiver.acceptedProofs.map((proof) => (
@@ -340,13 +349,8 @@ function SchoolCard({ school }: { school: University }) {
       </div>
 
       <div className="mt-auto flex gap-2 border-t border-slate-800 p-4">
-        {websiteUrl && (
-          <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-md bg-[#003574] px-3 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#003574]">
-            Visit Website <ExternalLink className="h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
-          </a>
-        )}
-        <a href={getAdmissionsSearchUrl(school.name)} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm font-semibold text-slate-200 transition-colors duration-150 hover:bg-slate-800">
-          Search Admissions <ExternalLink className="h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
+        <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-md bg-[#003574] px-3 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#003574]">
+          {websiteLabel} <ExternalLink className="h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
         </a>
       </div>
     </div>
@@ -355,6 +359,8 @@ function SchoolCard({ school }: { school: University }) {
 
 function ApiSchoolCard({ apiUni }: { apiUni: ApiUniversity }) {
   const portalUrl = getUniversityWebsite(apiUni);
+  const admissionsUrl = portalUrl || getAdmissionsSearchUrl(apiUni.name);
+  const admissionsLabel = portalUrl ? 'Visit Website' : 'Search Admissions';
 
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-950 transition-colors duration-200 hover:border-slate-700">
@@ -405,13 +411,8 @@ function ApiSchoolCard({ apiUni }: { apiUni: ApiUniversity }) {
       </div>
 
       <div className="mt-auto flex gap-2 border-t border-slate-800 p-4">
-        {portalUrl && (
-          <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-md bg-[#003574] px-3 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#003574]">
-            Visit Website <ExternalLink className="h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
-          </a>
-        )}
-        <a href={getAdmissionsSearchUrl(apiUni.name)} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm font-semibold text-slate-200 transition-colors duration-150 hover:bg-slate-800">
-          Search Admissions <ExternalLink className="h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
+        <a href={admissionsUrl} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-md bg-[#003574] px-3 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#003574]">
+          {admissionsLabel} <ExternalLink className="h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
         </a>
       </div>
     </div>
@@ -430,7 +431,7 @@ export default function SchoolHub({
   const [selectedCountry, setSelectedCountry] = useState('All');
   const [selectedDegree, setSelectedDegree] = useState('All');
   const [freeOnly, setFreeOnly] = useState(false);
-  const [ieltsExemptOnly, setIeltsExemptOnly] = useState(false);
+  const [englishSupportOnly, setEnglishSupportOnly] = useState(false);
   const [showAllSchools, setShowAllSchools] = useState(false);
   const [globalUniversities, setGlobalUniversities] = useState<ApiUniversity[]>([]);
   const [directoryLoading, setDirectoryLoading] = useState(true);
@@ -462,7 +463,7 @@ export default function SchoolHub({
 
   useEffect(() => {
     setVisibleResultCount(30);
-  }, [debouncedQuery, selectedCountry, selectedDegree, freeOnly, ieltsExemptOnly]);
+  }, [debouncedQuery, selectedCountry, selectedDegree, freeOnly, englishSupportOnly]);
 
   const localFiltered = useMemo(() => {
     let result = universities;
@@ -487,19 +488,17 @@ export default function SchoolHub({
     if (selectedCountry !== 'All') result = result.filter((u) => u.country === selectedCountry);
     if (selectedDegree !== 'All') result = result.filter((u) => u.degreeLevels.includes(selectedDegree as University['degreeLevels'][number]));
     if (freeOnly) result = result.filter((u) => u.applicationFeeType === 'free' || u.applicationFeeType === 'waiver');
-    if (ieltsExemptOnly) result = result.filter((u) => u.englishWaiver.available);
-    if (!isSearching && !showAllSchools) {
-      result = result.filter((u) => hasActiveFeeWaiver(u) || hasIeltsExemption(u));
-    }
+    if (englishSupportOnly) result = result.filter(hasEnglishTestingSupport);
+    if (!isSearching && !showAllSchools) result = result.filter(hasCurrentVerifiedFeeBenefit);
 
     result = [...result].sort(compareByDefaultPriority);
 
     return result;
-  }, [debouncedQuery, isSearching, selectedCountry, selectedDegree, freeOnly, ieltsExemptOnly, showAllSchools]);
+  }, [debouncedQuery, isSearching, selectedCountry, selectedDegree, freeOnly, englishSupportOnly, showAllSchools]);
 
   const globalResults = useMemo(() => {
     if (!isSearching && !showAllSchools) return [];
-    if (selectedDegree !== 'All' || freeOnly || ieltsExemptOnly) return [];
+    if (selectedDegree !== 'All' || freeOnly || englishSupportOnly) return [];
 
     return globalUniversities
       .filter((university) =>
@@ -512,7 +511,7 @@ export default function SchoolHub({
       }))
       .filter((result): result is { university: ApiUniversity; score: number } => result.score !== null)
       .sort((left, right) => right.score - left.score);
-  }, [globalUniversities, normalizedQuery, selectedCountry, selectedDegree, freeOnly, ieltsExemptOnly, isSearching, showAllSchools]);
+  }, [globalUniversities, normalizedQuery, selectedCountry, selectedDegree, freeOnly, englishSupportOnly, isSearching, showAllSchools]);
 
   const allResults = useMemo(() => {
     const matchedLocalIds = new Set<string>();
@@ -532,8 +531,8 @@ export default function SchoolHub({
   }, [globalResults, localFiltered]);
   const visibleResults = allResults.slice(0, visibleResultCount);
 
-  const freeCount = universities.filter((u) => u.applicationFeeType === 'free' || u.applicationFeeType === 'waiver').length;
-  const waiverCount = universities.filter((u) => u.englishWaiver.available).length;
+  const feeBenefitCount = universities.filter(hasCurrentVerifiedFeeBenefit).length;
+  const englishSupportCount = universities.filter(hasEnglishTestingSupport).length;
   const totalCount = allResults.length;
   const globalCountLabel = directoryLoading ? '…' : globalUniversities.length.toLocaleString();
 
@@ -590,13 +589,13 @@ export default function SchoolHub({
       <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 px-4 py-3">
           <DollarSign className="h-4 w-4 text-emerald-400" strokeWidth={1.75} />
-          <span className="text-lg font-semibold tabular-nums text-emerald-300">{freeCount}</span>
+          <span className="text-lg font-semibold tabular-nums text-emerald-300">{feeBenefitCount}</span>
           <span className="text-sm text-slate-400">Free applications or fee waivers</span>
         </div>
         <div className="flex items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 px-4 py-3">
           <Languages className="h-4 w-4 text-emerald-400" strokeWidth={1.75} />
-          <span className="text-lg font-semibold tabular-nums text-emerald-300">{waiverCount}</span>
-          <span className="text-sm text-slate-400">English waiver records</span>
+          <span className="text-lg font-semibold tabular-nums text-emerald-300">{englishSupportCount}</span>
+          <span className="text-sm text-slate-400">English-waiver / optional-testing records</span>
         </div>
         <div className="flex items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 px-4 py-3">
           <Globe className="h-4 w-4 text-slate-400" strokeWidth={1.75} />
@@ -621,7 +620,7 @@ export default function SchoolHub({
                 onClick={() => setShowAllSchools(false)}
                 className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${!showAllSchools ? 'border-[#003574] bg-[#003574] text-white' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'}`}
               >
-                Active Fee &amp; IELTS Waivers Only
+                Verified Free Applications / Fee Waivers
               </button>
               <button
                 type="button"
@@ -637,7 +636,7 @@ export default function SchoolHub({
                 ? 'Search includes all matching schools in the target study destinations, regardless of waiver status.'
                 : showAllSchools
                   ? 'Showing all curated and directory schools in the target study destinations.'
-                  : 'Showing schools with an application-fee benefit, an English proficiency waiver, or both.'}
+                  : 'Showing schools with sourced, current free applications or application-fee waivers. English-testing support is shown separately.'}
             </p>
           </div>
 
@@ -666,8 +665,8 @@ export default function SchoolHub({
                 <button onClick={() => setFreeOnly(!freeOnly)} className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${freeOnly ? 'border-[#003574] bg-[#003574] text-white' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'}`}>
                   <DollarSign className="h-3.5 w-3.5" strokeWidth={1.75} />$0 / Waivers
                 </button>
-                <button onClick={() => setIeltsExemptOnly(!ieltsExemptOnly)} className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${ieltsExemptOnly ? 'border-[#003574] bg-[#003574] text-white' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'}`}>
-                  <Languages className="h-3.5 w-3.5" strokeWidth={1.75} />IELTS Exempt
+                <button onClick={() => setEnglishSupportOnly(!englishSupportOnly)} className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${englishSupportOnly ? 'border-[#003574] bg-[#003574] text-white' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'}`}>
+                  <Languages className="h-3.5 w-3.5" strokeWidth={1.75} />English Waiver / Optional
                 </button>
               </div>
             </div>
@@ -697,7 +696,7 @@ export default function SchoolHub({
               setSelectedCountry('All');
               setSelectedDegree('All');
               setFreeOnly(false);
-              setIeltsExemptOnly(false);
+              setEnglishSupportOnly(false);
               setShowAllSchools(false);
             }}
             className="mt-5 inline-flex items-center rounded-md bg-[#003574] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#003574]"
