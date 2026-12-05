@@ -34,10 +34,12 @@
     </style>
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://universities.hipolabs.com ws://127.0.0.1:* ws://localhost:*; form-action 'self' https://*.supabase.co"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://scripts.simpleanalyticscdn.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://queue.simpleanalyticscdn.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://universities.hipolabs.com https://queue.simpleanalyticscdn.com ws://127.0.0.1:* ws://localhost:*; form-action 'self' https://*.supabase.co"
     />
     <title>CivioHub | Civic Engagement, Admissions &amp; Global Opportunities</title>
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- 100% privacy-first analytics -->
+    <script async data-hostname="civiohub.com" src="https://scripts.simpleanalyticscdn.com/latest.js"></script>
     </head>
   <body class="w-full max-w-full overflow-x-hidden" style="background-color: #faf9f6;">
     <div id="root" class="w-full max-w-full overflow-x-hidden"></div>
